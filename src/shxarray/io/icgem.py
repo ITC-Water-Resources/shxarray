@@ -371,7 +371,6 @@ def sample_tv_grav(dsicgem,time,nmax=None, excludetypes=None):
     if 'ityp' not in dsicgem:
         raise RuntimeError("The input dataset does not seem to originate from an icgem2.0 file")
     nmaxsupp=dsicgem.n.max().item()
-
     if nmax is None:
         nmax=nmaxsupp
     elif nmax > nmaxsupp:
@@ -379,6 +378,7 @@ def sample_tv_grav(dsicgem,time,nmax=None, excludetypes=None):
         shxlogger.warning(f"Nmax ({nmax}) requested larger than supported, truncating to {nmaxsup}")
         nmax=nmaxsupp
     if not np.isscalar(time):
+        #NOTE: Unncessary slow for icgem1.0?
         #assume time is array like and call this function iteratively
         dsout=xr.DataArray.sh.zeros(nmax=nmax,auxcoords={"time":time}).to_dataset()
         dsout.attrs=dsicgem.attrs
@@ -420,7 +420,6 @@ def sample_tv_grav(dsicgem,time,nmax=None, excludetypes=None):
 
     days_per_year=365.25 
     ohm_an=2*np.pi
-
     for ityp, dsgrp in dssub.groupby('ityp'):
         
         if excludetypes is not None and ityp in excludetypes:
@@ -443,11 +442,15 @@ def sample_tv_grav(dsicgem,time,nmax=None, excludetypes=None):
             # fac=(time-t0).dt.total_seconds()/86400/days_per_year
             dt_yr= (time-t0)/np.timedelta64(int(days_per_year*24),'h')
             dsub=(dsgrp.cnm*dt_yr).drop_vars('ityp').sh.build_nmindex()
-        elif ityp == 'gfct':
+        elif ityp == 'gfct' or ityp == 'gfc':
             dsub=(dsgrp.cnm).drop_vars('ityp').sh.build_nmindex()
+        else:
+            raise ValueError(f"Unknown icgem type {ityp} encountered")
+
+        
         dacollect.loc[dsub.nm]+=dsub
 
-    dacollect.attrs.update(get_cfatts("stokes stdv"))
+    dacollect.attrs.update(get_cfatts("stokes"))
     
     dsout=dacollect.to_dataset()
     dsout.attrs=dsicgem.attrs

@@ -66,6 +66,31 @@ def test_icgem2_tv():
         assert math.isclose(cnm,dssampled.cnm.loc[:,nm].item()),f"Coefficient {nm} {cnm} not matching"
 
 
+def test_icgem_tv():
+    """Test ICGEM Backends for xarray"""
+    #note gzipped version (should also work)
+    icgem3f=os.path.join(os.path.dirname(__file__),'testdata/ITSG-Grace2018s.gfc.gz')
+    nmax=120
+    #also limit reading in higher than nmax 
+    dsicgem=xr.open_dataset(icgem3f,engine='icgem',nmax=nmax)
+    tsample=np.datetime64('2003-04-01') 
+    dssampled=sample_tv_grav(dsicgem,tsample)
+    assert dssampled.sh.nmax == nmax, f"nmax of icgem input is not {nmax}"
+    # gfct    3    0  9.571746052539e-07  0.000000000000e+00  7.456206351782e-13  0.000000000000e+00 20100101
+    # trnd    3    0 -3.656070982499e-12  0.000000000000e+00  1.740387958107e-13  0.000000000000e+00
+    # acos    3    0 -1.158880504993e-10  0.000000000000e+00  8.008372303886e-13  0.000000000000e+00 1.0
+    # asin    3    0  6.909309564623e-11  0.000000000000e+00  7.957273631627e-13  0.000000000000e+00 1.0
+    t0=np.datetime64('2010-01-01')
+    dt_yr=(tsample-t0)/np.timedelta64(int(365.25*24),'h')
+    ohm=2*np.pi*dt_yr
+    testcnm={(3,0):9.571746052539e-07+(-3.656070982499e-12*dt_yr)+np.cos(ohm)* -1.158880504993e-10 + np.sin(ohm)*6.909309564623e-11 }
+    testcnm[(0,0)]=1
+# gfc  300  300 -1.25298319912E-11 -1.00609822622E-11 4.0920E-11 4.0920E-11
+    # testcnm[(91,-89)]=-3.52571733178E-09 
+    breakpoint() 
+    for nm,cnm in testcnm.items():
+        assert math.isclose(cnm,dssampled.cnm.loc[:,nm].item()),f"Coefficient {nm} {cnm} not matching"
+
 
 def test_icgem_nosig():
     """Test ICGEM Backend for xarray for file without sigmas"""
